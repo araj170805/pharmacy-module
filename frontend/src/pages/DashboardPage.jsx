@@ -33,6 +33,11 @@ export function DashboardPage() {
     },
   });
 
+  const { data: unreadData } = useQuery({
+    queryKey: ['notifications-unread-count'],
+    queryFn: async () => (await apiClient.get('/notifications/unread-count')).data.data,
+  });
+
   if (isLoading) return <LoadingState />;
   if (error) return <ErrorState message="Could not load dashboard metrics." onRetry={refetch} />;
 
@@ -91,9 +96,19 @@ export function DashboardPage() {
           title="Low & Out of Stock Alerts"
           subtitle="Medicines at or below configured reorder level"
           actions={
-            <Link to="/low-stock" className="text-xs font-medium text-slate-700 hover:text-slate-900 inline-flex items-center gap-1">
-              View All <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="flex items-center gap-3">
+              {unreadData?.unreadCount > 0 && (
+                <Link
+                  to="/notifications"
+                  className="rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-medium text-amber-800 hover:bg-amber-100"
+                >
+                  {unreadData.unreadCount} Unread Notification{unreadData.unreadCount === 1 ? '' : 's'}
+                </Link>
+              )}
+              <Link to="/low-stock" className="text-xs font-medium text-slate-700 hover:text-slate-900 inline-flex items-center gap-1">
+                View All <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           }
         >
           <DataTable

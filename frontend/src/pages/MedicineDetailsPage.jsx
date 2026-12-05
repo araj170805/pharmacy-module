@@ -53,6 +53,8 @@ export function MedicineDetailsPage() {
     onSuccess: () => {
       toast.success('Batch added with opening stock transaction');
       qc.invalidateQueries({ queryKey: ['medicine-detail', id] });
+      qc.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      qc.invalidateQueries({ queryKey: ['notifications-page'] });
       setBatchModalOpen(false);
       setBatchForm({
         batchNumber: '',

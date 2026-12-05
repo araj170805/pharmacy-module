@@ -44,6 +44,8 @@ export function BatchDetailsPage() {
     onSuccess: () => {
       toast.success('Batch updated');
       qc.invalidateQueries({ queryKey: ['batch-detail', id] });
+      qc.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      qc.invalidateQueries({ queryKey: ['notifications-page'] });
     },
     onError: (err) => toast.error(getApiErrorMessage(err)),
   });

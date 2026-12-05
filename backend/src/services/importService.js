@@ -9,6 +9,7 @@ import { ConflictError, NotFoundError, ValidationError } from '../utils/errors.j
 import { withTransaction } from './transactionService.js';
 import { createBatchWithInitialStock } from './stockService.js';
 import { recordAuditLog } from './auditLogService.js';
+import { syncStockNotificationsForMedicines } from './notificationService.js';
 
 export const TEMPLATE_COLUMNS = [
   { header: 'medicineName', key: 'medicineName', width: 24 },
@@ -476,6 +477,7 @@ export async function confirmImportJob(clinicId, actor, jobId, req) {
     let createdMedicines = 0;
     let createdBatches = 0;
     let totalUnitsImported = 0;
+    const affectedMedicineIds = new Set();
 
     for (const row of validation.rows) {
       const signature = buildMedicineSignature(row);
@@ -545,6 +547,7 @@ export async function confirmImportJob(clinicId, actor, jobId, req) {
 
       createdBatches += 1;
       totalUnitsImported += row.quantity;
+      affectedMedicineIds.add(String(medicine._id));
     }
 
     job.status = IMPORT_STATUS.COMPLETED;
@@ -570,8 +573,12 @@ export async function confirmImportJob(clinicId, actor, jobId, req) {
       session
     );
 
-    return job.summary;
+    return { ...job.summary, affectedMedicineIds: Array.from(affectedMedicineIds) };
   });
+
+  if (summary?.affectedMedicineIds?.length) {
+    await syncStockNotificationsForMedicines(clinicId, summary.affectedMedicineIds);
+  }
 
   return {
     ...job.toObject(),

@@ -9,6 +9,7 @@ import { buildPaginatedResponse, parsePagination } from '../../utils/pagination.
 import { withTransaction } from '../../services/transactionService.js';
 import { createBatchWithInitialStock } from '../../services/stockService.js';
 import { recordAuditLog } from '../../services/auditLogService.js';
+import { syncStockNotificationsForMedicines } from '../../services/notificationService.js';
 
 export async function listBatches(clinicId, query = {}) {
   const { page, limit, skip, sort } = parsePagination(query, { sortBy: 'expiryDate' });
@@ -139,6 +140,7 @@ export async function createBatch(clinicId, actor, data, req) {
     return created;
   });
 
+  await syncStockNotificationsForMedicines(clinicId, [medicine._id]);
   return batch;
 }
 
@@ -173,6 +175,7 @@ export async function updateBatch(clinicId, actor, batchId, data, req) {
     req,
   });
 
+  await syncStockNotificationsForMedicines(clinicId, [batch.medicineId]);
   return batch;
 }
 

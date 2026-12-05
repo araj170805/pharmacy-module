@@ -6,6 +6,7 @@ import { BATCH_STATUS, DEFAULT_EXPIRY_THRESHOLDS } from '../../constants/pharmac
 import { ConflictError, NotFoundError } from '../../utils/errors.js';
 import { buildPaginatedResponse, parsePagination } from '../../utils/pagination.js';
 import { recordAuditLog } from '../../services/auditLogService.js';
+import { syncStockNotificationsForMedicines } from '../../services/notificationService.js';
 
 export async function listMedicines(clinicId, query = {}) {
   const { page, limit, skip, sortBy, sortOrder } = parsePagination(query, {
@@ -344,6 +345,7 @@ export async function updateMedicine(clinicId, actor, medicineId, data, req) {
     req,
   });
 
+  await syncStockNotificationsForMedicines(clinicId, [medicine._id]);
   return medicine;
 }
 
@@ -366,6 +368,7 @@ export async function toggleMedicineActive(clinicId, actor, medicineId, isActive
     req,
   });
 
+  await syncStockNotificationsForMedicines(clinicId, [medicine._id]);
   return medicine;
 }
 

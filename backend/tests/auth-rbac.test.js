@@ -195,4 +195,177 @@ describe('Authentication, RBAC & Cross-Clinic Isolation', () => {
       .set('Authorization', `Bearer ${tokenAdminB}`);
     expect(crossRead.status).toBe(404);
   });
+
+  it('creates ADMIN and PHARMACIST users, enforces validation/duplicate/hash rules, and verifies login, RBAC, and clinic scoping', async () => {
+    const clinicA = await Clinic.create({ code: 'test-clinic', name: 'Clinic A' });
+    const clinicB = await Clinic.create({ code: 'clinic-b', name: 'Clinic B' });
+    await ensureClinicDefaults(clinicA._id, 'Pharmacy A');
+    await ensureClinicDefaults(clinicB._id, 'Pharmacy B');
+
+    const pwHash = await User.hashPassword('Password123');
+    await User.create({
+      clinicId: clinicA._id,
+      name: 'Super Admin A',
+      username: 'clinqo',
+      email: 'clinqo@pharmacy.local',
+      passwordHash: pwHash,
+      role: ROLES.SUPER_ADMIN,
+    });
+    await User.create({
+      clinicId: clinicB._id,
+      name: 'Admin B',
+      email: 'adminb@test.com',
+      passwordHash: pwHash,
+      role: ROLES.ADMIN,
+    });
+
+    const saLogin = await request(app).post('/api/auth/login').send({
+      email: 'clinqo',
+      password: 'Password123',
+      clinicCode: 'test-clinic',
+    });
+    expect(saLogin.status).toBe(200);
+    const saToken = saLogin.body.data.accessToken;
+
+    // 1. Missing required fields
+    const missingRes = await request(app)
+      .post('/api/users')
+      .set('Authorization', `Bearer ${saToken}`)
+      .send({ phone: '9950331877', role: 'ADMIN' });
+    expect(missingRes.status).toBe(400);
+    expect(missingRes.body.error.message).not.toBe('Invalid request body');
+    expect(missingRes.body.error.details.some((d) => d.field === 'name')).toBe(true);
+    expect(missingRes.body.error.details.some((d) => d.field === 'email')).toBe(true);
+    expect(missingRes.body.error.details.some((d) => d.field === 'password')).toBe(true);
+
+    // 2. Invalid email
+    const badEmailRes = await request(app)
+      .post('/api/users')
+      .set('Authorization', `Bearer ${saToken}`)
+      .send({
+        name: 'raj',
+        email: 'not-an-email',
+        phone: '9950331877',
+        role: 'ADMIN',
+        password: 'Password123',
+      });
+    expect(badEmailRes.status).toBe(400);
+    expect(badEmailRes.body.error.details[0].field).toBe('email');
+
+    // 3. Password missing uppercase (matches screenshot issue)
+    const weakPwRes = await request(app)
+      .post('/api/users')
+      .set('Authorization', `Bearer ${saToken}`)
+      .send({
+        name: 'raj',
+        email: 'sale@gmail.com',
+        phone: '9950331877',
+        role: 'ADMIN',
+        password: 'password123',
+      });
+    expect(weakPwRes.status).toBe(400);
+    expect(weakPwRes.body.error.details[0].field).toBe('password');
+    expect(weakPwRes.body.error.message).toContain('uppercase');
+
+    // 4. Invalid role
+    const badRoleRes = await request(app)
+      .post('/api/users')
+      .set('Authorization', `Bearer ${saToken}`)
+      .send({
+        name: 'raj',
+        email: 'sale@gmail.com',
+        role: 'INVALID_ROLE',
+        password: 'Password123',
+      });
+    expect(badRoleRes.status).toBe(400);
+    expect(badRoleRes.body.error.details[0].field).toBe('role');
+
+    // 5. Create ADMIN user successfully
+    const createAdminRes = await request(app)
+      .post('/api/users')
+      .set('Authorization', `Bearer ${saToken}`)
+      .send({
+        name: 'raj',
+        email: 'sale@gmail.com',
+        phone: '9950331877',
+        role: 'ADMIN',
+        password: 'Password123',
+      });
+    expect(createAdminRes.status).toBe(201);
+    expect(createAdminRes.body.data.role).toBe('ADMIN');
+    expect(String(createAdminRes.body.data.clinicId)).toBe(String(clinicA._id));
+    expect(createAdminRes.body.data.passwordHash).toBeUndefined();
+
+    // Verify password is hashed in DB
+    const dbAdmin = await User.findById(createAdminRes.body.data._id).select('+passwordHash');
+    expect(dbAdmin.passwordHash).toMatch(/^\$2[aby]\$/);
+    expect(dbAdmin.passwordHash).not.toBe('Password123');
+    expect(await dbAdmin.comparePassword('Password123')).toBe(true);
+
+    // 6. Duplicate email rejected
+    const dupRes = await request(app)
+      .post('/api/users')
+      .set('Authorization', `Bearer ${saToken}`)
+      .send({
+        name: 'raj 2',
+        email: 'SALE@gmail.com',
+        role: 'PHARMACIST',
+        password: 'Password123',
+      });
+    expect(dupRes.status).toBe(409);
+
+    // 7. Create PHARMACIST user successfully
+    const createPharmRes = await request(app)
+      .post('/api/users')
+      .set('Authorization', `Bearer ${saToken}`)
+      .send({
+        name: 'Pharmacist One',
+        email: 'pharm@gmail.com',
+        phone: '9876543210',
+        role: 'PHARMACIST',
+        password: 'Password123',
+      });
+    expect(createPharmRes.status).toBe(201);
+    expect(createPharmRes.body.data.role).toBe('PHARMACIST');
+
+    // 8. Newly created PHARMACIST can log in and RBAC is enforced
+    const pharmLogin = await request(app).post('/api/auth/login').send({
+      email: 'pharm@gmail.com',
+      password: 'Password123',
+      clinicCode: 'test-clinic',
+    });
+    expect(pharmLogin.status).toBe(200);
+    const pharmToken = pharmLogin.body.data.accessToken;
+
+    // PHARMACIST cannot access user management (USER_READ)
+    const pharmUsersRead = await request(app)
+      .get('/api/users')
+      .set('Authorization', `Bearer ${pharmToken}`);
+    expect(pharmUsersRead.status).toBe(403);
+
+    // PHARMACIST can create medicine in Clinic A
+    const pharmMed = await request(app)
+      .post('/api/medicines')
+      .set('Authorization', `Bearer ${pharmToken}`)
+      .send({
+        medicineName: 'Ibuprofen',
+        dosageForm: 'Tablet',
+        strength: '400mg',
+        manufacturer: 'Abbott',
+        unit: 'Tablet',
+      });
+    expect(pharmMed.status).toBe(201);
+
+    // 9. Cross-clinic isolation: Admin B in Clinic B cannot see Clinic A's newly created users
+    const adminBLogin = await request(app).post('/api/auth/login').send({
+      email: 'adminb@test.com',
+      password: 'Password123',
+      clinicCode: 'clinic-b',
+    });
+    const clinicBUsers = await request(app)
+      .get('/api/users')
+      .set('Authorization', `Bearer ${adminBLogin.body.data.accessToken}`);
+    expect(clinicBUsers.status).toBe(200);
+    expect(clinicBUsers.body.data.items.some((u) => u.email === 'sale@gmail.com')).toBe(false);
+  });
 });

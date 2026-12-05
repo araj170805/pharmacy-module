@@ -99,10 +99,26 @@ apiClient.interceptors.response.use(
 );
 
 export function getApiErrorMessage(err, fallback = 'Something went wrong') {
+  const details = err?.response?.data?.error?.details;
+  if (Array.isArray(details) && details.length > 0) {
+    return details.map((d) => d.message).filter(Boolean).join('; ');
+  }
   return (
     err?.response?.data?.error?.message ||
     err?.response?.data?.message ||
     err?.message ||
     fallback
   );
+}
+
+export function getApiFieldErrors(err) {
+  const details = err?.response?.data?.error?.details;
+  if (!Array.isArray(details)) return {};
+  const map = {};
+  for (const item of details) {
+    if (item?.field && item?.message && !map[item.field]) {
+      map[item.field] = item.message;
+    }
+  }
+  return map;
 }

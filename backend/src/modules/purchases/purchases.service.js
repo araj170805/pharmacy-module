@@ -20,6 +20,7 @@ import {
   increaseBatchStock,
 } from '../../services/stockService.js';
 import { recordAuditLog } from '../../services/auditLogService.js';
+import { syncStockNotificationsForMedicines } from '../../services/notificationService.js';
 
 function round2(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
@@ -205,6 +206,13 @@ export async function createPurchase(clinicId, actor, data, req) {
     return created;
   });
 
+  if (data.confirmImmediately && purchase?.items?.length) {
+    await syncStockNotificationsForMedicines(
+      clinicId,
+      purchase.items.map((i) => i.medicineId)
+    );
+  }
+
   return purchase;
 }
 
@@ -344,10 +352,17 @@ async function confirmPurchaseInternal(
     return purchase;
   };
 
+  let confirmedPurchase;
   if (externalSession) {
-    return run(externalSession);
+    confirmedPurchase = await run(externalSession);
+  } else {
+    confirmedPurchase = await withTransaction(run);
+    await syncStockNotificationsForMedicines(
+      clinicId,
+      confirmedPurchase.items.map((i) => i.medicineId)
+    );
   }
-  return withTransaction(run);
+  return confirmedPurchase;
 }
 
 export async function confirmPurchase(clinicId, actor, purchaseId, body, req) {
@@ -355,7 +370,7 @@ export async function confirmPurchase(clinicId, actor, purchaseId, body, req) {
 }
 
 export async function cancelPurchase(clinicId, actor, purchaseId, reason, req) {
-  return withTransaction(async (session) => {
+  const cancelled = await withTransaction(async (session) => {
     const purchase = await Purchase.findOne({ _id: purchaseId, clinicId }).session(session || null);
     if (!purchase) throw new NotFoundError('Purchase not found');
 
@@ -423,4 +438,13 @@ export async function cancelPurchase(clinicId, actor, purchaseId, reason, req) {
 
     return purchase;
   });
+
+  if (cancelled?.items?.length) {
+    await syncStockNotificationsForMedicines(
+      clinicId,
+      cancelled.items.map((i) => i.medicineId)
+    );
+  }
+
+  return cancelled;
 }

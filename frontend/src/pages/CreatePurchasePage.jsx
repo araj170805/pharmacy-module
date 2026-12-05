@@ -68,6 +68,8 @@ export function CreatePurchasePage() {
     onSuccess: (_res, confirmImmediately) => {
       toast.success(confirmImmediately ? 'Purchase confirmed and stock added' : 'Purchase draft saved');
       qc.invalidateQueries({ queryKey: ['purchases-list'] });
+      qc.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      qc.invalidateQueries({ queryKey: ['notifications-page'] });
       navigate('/purchases');
     },
     onError: (err) => toast.error(getApiErrorMessage(err)),

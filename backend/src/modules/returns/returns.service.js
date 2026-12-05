@@ -16,6 +16,7 @@ import { withTransaction } from '../../services/transactionService.js';
 import { getNextSequenceNumber } from '../../services/invoiceNumberService.js';
 import { increaseBatchStock } from '../../services/stockService.js';
 import { recordAuditLog } from '../../services/auditLogService.js';
+import { syncStockNotificationsForMedicines } from '../../services/notificationService.js';
 
 function round2(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
@@ -49,7 +50,7 @@ export async function processSalesReturn(clinicId, actor, data, req) {
   const returnWindowDays = settings?.returnWindowDays ?? 15;
   const returnPrefix = settings?.returnPrefix || 'RET';
 
-  return withTransaction(async (session) => {
+  const salesReturn = await withTransaction(async (session) => {
     const sale = await Sale.findOne({ _id: data.saleId, clinicId }).session(session || null);
     if (!sale) throw new NotFoundError('Original invoice not found');
 
@@ -231,4 +232,13 @@ export async function processSalesReturn(clinicId, actor, data, req) {
 
     return salesReturn;
   });
+
+  if (salesReturn?.items?.length) {
+    await syncStockNotificationsForMedicines(
+      clinicId,
+      salesReturn.items.map((i) => i.medicineId)
+    );
+  }
+
+  return salesReturn;
 }

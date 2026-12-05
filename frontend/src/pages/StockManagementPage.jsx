@@ -43,6 +43,8 @@ export function StockManagementPage() {
       qc.invalidateQueries({ queryKey: ['batches-for-adjustment'] });
       qc.invalidateQueries({ queryKey: ['stock-adjustments'] });
       qc.invalidateQueries({ queryKey: ['inventory-dashboard'] });
+      qc.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      qc.invalidateQueries({ queryKey: ['notifications-page'] });
       setReason('');
       setNewQuantity('');
     },

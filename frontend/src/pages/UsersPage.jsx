@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { z } from 'zod';
 import { Plus } from 'lucide-react';
-import { apiClient, getApiErrorMessage } from '../api/client';
+import { apiClient, getApiErrorMessage, getApiFieldErrors } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { PERMISSIONS, ROLES } from '../constants/permissions';
@@ -17,13 +18,43 @@ import {
   btnSecondaryCls,
 } from '../components/ui/TableAndModals';
 
+const passwordRule = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
+  .regex(/[0-9]/, 'Password must contain at least one number');
+
+const createUserFormSchema = z.object({
+  name: z.string().trim().min(2, 'Full name must be at least 2 characters').max(100),
+  email: z.string().trim().email('Please enter a valid email address'),
+  phone: z.string().trim().max(30).optional().default(''),
+  role: z.enum(Object.values(ROLES)),
+  password: passwordRule,
+  isActive: z.boolean().optional().default(true),
+});
+
+const editUserFormSchema = z.object({
+  name: z.string().trim().min(2, 'Full name must be at least 2 characters').max(100),
+  phone: z.string().trim().max(30).optional().default(''),
+  role: z.enum(Object.values(ROLES)),
+  isActive: z.boolean(),
+  password: z
+    .string()
+    .optional()
+    .refine(
+      (val) => !val || (val.length >= 8 && /[A-Z]/.test(val) && /[0-9]/.test(val)),
+      'New password must be at least 8 characters with 1 uppercase letter and 1 number'
+    ),
+});
+
 export function UsersPage() {
-  const { hasPermission } = useAuth();
+  const { user: currentUser, hasPermission } = useAuth();
   const toast = useToast();
   const qc = useQueryClient();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [fieldErrors, setFieldErrors] = useState({});
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -42,33 +73,52 @@ export function UsersPage() {
     mutationFn: async (payload) => {
       if (editing) {
         const body = {
-          name: payload.name,
-          phone: payload.phone,
+          name: payload.name.trim(),
+          phone: payload.phone.trim(),
           role: payload.role,
           isActive: payload.isActive,
           ...(payload.password ? { newPassword: payload.password } : {}),
         };
         return apiClient.patch(`/users/${editing._id}`, body);
       }
-      return apiClient.post('/users', payload);
+      return apiClient.post('/users', {
+        name: payload.name.trim(),
+        email: payload.email.trim(),
+        phone: payload.phone.trim(),
+        role: payload.role,
+        password: payload.password,
+        isActive: true,
+      });
     },
     onSuccess: () => {
-      toast.success(editing ? 'User updated' : 'User created');
+      toast.success(editing ? 'User updated successfully' : 'User created successfully');
       qc.invalidateQueries({ queryKey: ['users-list'] });
       setModalOpen(false);
       setEditing(null);
+      setFieldErrors({});
     },
-    onError: (err) => toast.error(getApiErrorMessage(err)),
+    onError: (err) => {
+      const serverFields = getApiFieldErrors(err);
+      if (Object.keys(serverFields).length > 0) {
+        if (serverFields.newPassword) {
+          serverFields.password = serverFields.newPassword;
+        }
+        setFieldErrors(serverFields);
+      }
+      toast.error(getApiErrorMessage(err));
+    },
   });
 
   const openCreate = () => {
     setEditing(null);
+    setFieldErrors({});
     setForm({ name: '', email: '', phone: '', role: ROLES.PHARMACIST, password: '', isActive: true });
     setModalOpen(true);
   };
 
   const openEdit = (u) => {
     setEditing(u);
+    setFieldErrors({});
     setForm({
       name: u.name,
       email: u.email,
@@ -79,6 +129,41 @@ export function UsersPage() {
     });
     setModalOpen(true);
   };
+
+  const updateField = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    if (fieldErrors[field]) {
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[field];
+        return next;
+      });
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const schema = editing ? editUserFormSchema : createUserFormSchema;
+    const parsed = schema.safeParse(form);
+    if (!parsed.success) {
+      const nextErrors = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0];
+        if (key && !nextErrors[key]) {
+          nextErrors[key] = issue.message;
+        }
+      }
+      setFieldErrors(nextErrors);
+      toast.error(parsed.error.issues[0]?.message || 'Please fix the highlighted fields');
+      return;
+    }
+    setFieldErrors({});
+    saveMutation.mutate(form);
+  };
+
+  const availableRoles = Object.values(ROLES).filter(
+    (r) => r !== ROLES.SUPER_ADMIN || currentUser?.role === ROLES.SUPER_ADMIN
+  );
 
   return (
     <div className="space-y-6">
@@ -127,73 +212,75 @@ export function UsersPage() {
       </Card>
 
       <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit User' : 'Create User'}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            saveMutation.mutate(form);
-          }}
-          className="space-y-3"
-        >
-          <FormField label="Full Name" required>
+        <form onSubmit={handleSubmit} noValidate className="space-y-3">
+          <FormField label="Full Name" required error={fieldErrors.name}>
             <input
               required
               className={inputCls}
               value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              onChange={(e) => updateField('name', e.target.value)}
             />
           </FormField>
           {!editing && (
-            <FormField label="Email" required>
+            <FormField label="Email" required error={fieldErrors.email}>
               <input
                 type="email"
                 required
                 className={inputCls}
                 value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                onChange={(e) => updateField('email', e.target.value)}
               />
             </FormField>
           )}
-          <FormField label="Phone">
+          <FormField label="Phone" error={fieldErrors.phone}>
             <input
               className={inputCls}
               value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              onChange={(e) => updateField('phone', e.target.value)}
             />
           </FormField>
-          <FormField label="Role" required>
+          <FormField label="Role" required error={fieldErrors.role}>
             <select
               className={inputCls}
               value={form.role}
-              onChange={(e) => setForm({ ...form, role: e.target.value })}
+              onChange={(e) => updateField('role', e.target.value)}
             >
-              {Object.values(ROLES).map((r) => (
+              {availableRoles.map((r) => (
                 <option key={r} value={r}>{r}</option>
               ))}
             </select>
           </FormField>
-          <FormField label={editing ? 'New Password (leave blank to keep unchanged)' : 'Password'} required={!editing}>
+          <FormField
+            label={editing ? 'New Password (leave blank to keep unchanged)' : 'Password'}
+            required={!editing}
+            error={fieldErrors.password}
+          >
             <input
               type="password"
               required={!editing}
-              minLength={8}
               className={inputCls}
               value={form.password}
-              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              onChange={(e) => updateField('password', e.target.value)}
             />
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Must be at least 8 characters and include 1 uppercase letter and 1 number.
+            </p>
           </FormField>
           {editing && (
             <label className="flex items-center gap-2 text-sm text-slate-700">
               <input
                 type="checkbox"
                 checked={form.isActive}
-                onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                onChange={(e) => updateField('isActive', e.target.checked)}
               />
               Account Active
             </label>
           )}
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setModalOpen(false)} className={btnSecondaryCls}>Cancel</button>
-            <button type="submit" disabled={saveMutation.isPending} className={btnPrimaryCls}>Save User</button>
+            <button type="submit" disabled={saveMutation.isPending} className={btnPrimaryCls}>
+              {saveMutation.isPending ? 'Saving...' : 'Save User'}
+            </button>
           </div>
         </form>
       </Modal>

@@ -156,6 +156,8 @@ export function BillingPosPage() {
       toast.success(`Invoice ${sale.invoiceNumber} generated`);
       qc.invalidateQueries({ queryKey: ['pos-medicine-search'] });
       qc.invalidateQueries({ queryKey: ['inventory-dashboard'] });
+      qc.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      qc.invalidateQueries({ queryKey: ['notifications-page'] });
       setIdempotencyKey(createIdempotencyKey());
       navigate(`/billing/invoices/${sale._id}`);
     },

@@ -50,6 +50,8 @@ export function PurchasesPage() {
       toast.success('Purchase confirmed and stock batches updated');
       qc.invalidateQueries({ queryKey: ['purchases-list'] });
       qc.invalidateQueries({ queryKey: ['inventory-dashboard'] });
+      qc.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      qc.invalidateQueries({ queryKey: ['notifications-page'] });
       setConfirmTarget(null);
     },
     onError: (err) => toast.error(getApiErrorMessage(err)),
@@ -60,6 +62,8 @@ export function PurchasesPage() {
     onSuccess: () => {
       toast.success('Purchase cancelled');
       qc.invalidateQueries({ queryKey: ['purchases-list'] });
+      qc.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      qc.invalidateQueries({ queryKey: ['notifications-page'] });
       setCancelTarget(null);
       setCancelReason('');
     },

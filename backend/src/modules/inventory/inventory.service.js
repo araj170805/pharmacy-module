@@ -10,6 +10,7 @@ import { withTransaction } from '../../services/transactionService.js';
 import { adjustBatchStock } from '../../services/stockService.js';
 import { recordAuditLog } from '../../services/auditLogService.js';
 import { buildPaginatedResponse, parsePagination } from '../../utils/pagination.js';
+import { syncStockNotificationsForMedicines } from '../../services/notificationService.js';
 
 export async function getInventoryDashboard(clinicId) {
   const now = new Date();
@@ -100,8 +101,8 @@ export async function getInventoryDashboard(clinicId) {
 }
 
 export async function createStockAdjustment(clinicId, actor, data, req) {
-  return withTransaction(async (session) => {
-    const result = await adjustBatchStock({
+  const result = await withTransaction(async (session) => {
+    const res = await adjustBatchStock({
       clinicId,
       batchId: data.batchId,
       adjustmentType: data.adjustmentType,
@@ -119,22 +120,26 @@ export async function createStockAdjustment(clinicId, actor, data, req) {
         action: 'STOCK_ADJUSTMENT',
         module: 'INVENTORY',
         entityType: 'StockAdjustment',
-        entityId: result.adjustment._id,
-        description: `Adjusted batch ${result.batch.batchNumber} from ${result.adjustment.previousQuantity} to ${result.adjustment.adjustedQuantity} (${data.adjustmentType}): ${data.reason}`,
-        previousData: { availableQuantity: result.adjustment.previousQuantity },
-        newData: { availableQuantity: result.adjustment.adjustedQuantity },
+        entityId: res.adjustment._id,
+        description: `Adjusted batch ${res.batch.batchNumber} from ${res.adjustment.previousQuantity} to ${res.adjustment.adjustedQuantity} (${data.adjustmentType}): ${data.reason}`,
+        previousData: { availableQuantity: res.adjustment.previousQuantity },
+        newData: { availableQuantity: res.adjustment.adjustedQuantity },
         req,
       },
       session
     );
 
-    return result;
+    return res;
   });
+
+  await syncStockNotificationsForMedicines(clinicId, [result.batch.medicineId]);
+  return result;
 }
 
 export async function submitPhysicalVerification(clinicId, actor, data, req) {
-  return withTransaction(async (session) => {
-    const results = [];
+  const affectedMedIds = [];
+  const results = await withTransaction(async (session) => {
+    const verificationResults = [];
     for (const item of data.items) {
       const batch = await MedicineBatch.findOne({ _id: item.batchId, clinicId }).session(
         session || null
@@ -152,7 +157,8 @@ export async function submitPhysicalVerification(clinicId, actor, data, req) {
           performedBy: actor._id,
           session,
         });
-        results.push({
+        affectedMedIds.push(batch.medicineId);
+        verificationResults.push({
           batchId: batch._id,
           batchNumber: batch.batchNumber,
           systemQuantity: adj.adjustment.previousQuantity,
@@ -161,7 +167,7 @@ export async function submitPhysicalVerification(clinicId, actor, data, req) {
           adjusted: true,
         });
       } else {
-        results.push({
+        verificationResults.push({
           batchId: batch._id,
           batchNumber: batch.batchNumber,
           systemQuantity: batch.availableQuantity,
@@ -178,15 +184,20 @@ export async function submitPhysicalVerification(clinicId, actor, data, req) {
         user: actor,
         action: 'PHYSICAL_VERIFICATION',
         module: 'INVENTORY',
-        description: `Physical verification completed for ${results.length} batches`,
-        newData: { discrepanciesFound: results.filter((r) => r.adjusted).length },
+        description: `Physical verification completed for ${verificationResults.length} batches`,
+        newData: { discrepanciesFound: verificationResults.filter((r) => r.adjusted).length },
         req,
       },
       session
     );
 
-    return results;
+    return verificationResults;
   });
+
+  if (affectedMedIds.length > 0) {
+    await syncStockNotificationsForMedicines(clinicId, affectedMedIds);
+  }
+  return results;
 }
 
 export async function listStockAdjustments(clinicId, query = {}) {

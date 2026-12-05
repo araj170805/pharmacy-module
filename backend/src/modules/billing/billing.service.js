@@ -18,6 +18,7 @@ import { deductBatchStock } from '../../services/stockService.js';
 import { getNextSequenceNumber } from '../../services/invoiceNumberService.js';
 import { recordAuditLog } from '../../services/auditLogService.js';
 import { generateInvoicePdfBuffer } from '../../services/pdfInvoiceService.js';
+import { syncStockNotificationsForMedicines } from '../../services/notificationService.js';
 
 function round2(n) {
   return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
@@ -332,6 +333,13 @@ export async function createSale(clinicId, actor, actorPermissions, data, req) {
 
     return { sale: populated, idempotentReplay: false };
   });
+
+  if (!result.idempotentReplay && result.sale?.items?.length) {
+    await syncStockNotificationsForMedicines(
+      clinicId,
+      result.sale.items.map((item) => item.medicineId)
+    );
+  }
 
   return result;
 }

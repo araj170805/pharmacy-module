@@ -57,17 +57,16 @@ router.get(
   })
 );
 
-router.patch(
-  '/read-all',
-  requirePermission(PERMISSIONS.NOTIFICATION_READ),
-  asyncHandler(async (req, res) => {
-    await Notification.updateMany(
-      { clinicId: req.clinicId, isRead: false },
-      { $set: { isRead: true, readBy: req.user._id, readAt: new Date() } }
-    );
-    res.json({ success: true, message: 'All notifications marked as read' });
-  })
-);
+const markAllReadHandler = asyncHandler(async (req, res) => {
+  await Notification.updateMany(
+    { clinicId: req.clinicId, isRead: false },
+    { $set: { isRead: true, readBy: req.user._id, readAt: new Date() } }
+  );
+  res.json({ success: true, message: 'All notifications marked as read' });
+});
+
+router.patch('/read-all', requirePermission(PERMISSIONS.NOTIFICATION_READ), markAllReadHandler);
+router.post('/mark-all-read', requirePermission(PERMISSIONS.NOTIFICATION_READ), markAllReadHandler);
 
 router.patch(
   '/:id/read',

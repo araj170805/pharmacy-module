@@ -6,7 +6,9 @@ export function validate({ body, query, params } = {}) {
       if (body) {
         const result = body.safeParse(req.body);
         if (!result.success) {
-          return next(new ValidationError('Invalid request body', formatZodIssues(result.error)));
+          const issues = formatZodIssues(result.error);
+          const summary = issues.map((i) => i.message).join('; ') || 'Invalid request body';
+          return next(new ValidationError(summary, issues));
         }
         req.body = result.data;
       }
@@ -14,7 +16,9 @@ export function validate({ body, query, params } = {}) {
       if (query) {
         const result = query.safeParse(req.query);
         if (!result.success) {
-          return next(new ValidationError('Invalid query parameters', formatZodIssues(result.error)));
+          const issues = formatZodIssues(result.error);
+          const summary = issues.map((i) => i.message).join('; ') || 'Invalid query parameters';
+          return next(new ValidationError(summary, issues));
         }
         req.query = result.data;
       }
@@ -22,7 +26,9 @@ export function validate({ body, query, params } = {}) {
       if (params) {
         const result = params.safeParse(req.params);
         if (!result.success) {
-          return next(new ValidationError('Invalid route parameters', formatZodIssues(result.error)));
+          const issues = formatZodIssues(result.error);
+          const summary = issues.map((i) => i.message).join('; ') || 'Invalid route parameters';
+          return next(new ValidationError(summary, issues));
         }
         req.params = result.data;
       }

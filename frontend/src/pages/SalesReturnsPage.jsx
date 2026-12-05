@@ -63,6 +63,8 @@ export function SalesReturnsPage() {
       const ret = res.data.data;
       toast.success(`Return ${ret.returnNumber} processed (Refund: ${formatCurrency(ret.totalRefundAmount)})`);
       qc.invalidateQueries({ queryKey: ['sales-returns-list'] });
+      qc.invalidateQueries({ queryKey: ['notifications-unread-count'] });
+      qc.invalidateQueries({ queryKey: ['notifications-page'] });
       setSelectedSale(null);
       setReturnReason('');
       setReturnItems([]);
