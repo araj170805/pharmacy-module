@@ -1,0 +1,104 @@
+export const BATCH_STATUS = Object.freeze({
+  ACTIVE: 'ACTIVE',
+  EXPIRED: 'EXPIRED',
+  DAMAGED: 'DAMAGED',
+  DEPLETED: 'DEPLETED',
+  BLOCKED: 'BLOCKED',
+});
+
+export const TRANSACTION_TYPES = Object.freeze({
+  PURCHASE: 'PURCHASE',
+  SALE: 'SALE',
+  SALE_RETURN: 'SALE_RETURN',
+  PURCHASE_RETURN: 'PURCHASE_RETURN',
+  DAMAGE: 'DAMAGE',
+  EXPIRED: 'EXPIRED',
+  ADJUSTMENT: 'ADJUSTMENT',
+  OPENING_STOCK: 'OPENING_STOCK',
+  RESERVATION: 'RESERVATION',
+  RELEASE_RESERVATION: 'RELEASE_RESERVATION',
+});
+
+export const PURCHASE_STATUS = Object.freeze({
+  DRAFT: 'DRAFT',
+  CONFIRMED: 'CONFIRMED',
+  CANCELLED: 'CANCELLED',
+  RETURNED: 'RETURNED',
+});
+
+export const PAYMENT_STATUS = Object.freeze({
+  UNPAID: 'UNPAID',
+  PARTIAL: 'PARTIAL',
+  PAID: 'PAID',
+  COMPLETED: 'COMPLETED',
+  PENDING: 'PENDING',
+  FAILED: 'FAILED',
+  REFUNDED: 'REFUNDED',
+});
+
+export const PAYMENT_METHODS = Object.freeze({
+  CASH: 'CASH',
+  UPI: 'UPI',
+  CARD: 'CARD',
+  BANK_TRANSFER: 'BANK_TRANSFER',
+  OTHER: 'OTHER',
+});
+
+export const SALE_STATUS = Object.freeze({
+  COMPLETED: 'COMPLETED',
+  PARTIAL_RETURN: 'PARTIAL_RETURN',
+  RETURNED: 'RETURNED',
+  CANCELLED: 'CANCELLED',
+});
+
+export const ADJUSTMENT_TYPES = Object.freeze({
+  DAMAGED: 'DAMAGED',
+  MISSING: 'MISSING',
+  EXPIRED: 'EXPIRED',
+  PHYSICAL_VERIFICATION: 'PHYSICAL_VERIFICATION',
+  MANUAL_CORRECTION: 'MANUAL_CORRECTION',
+  OPENING_STOCK: 'OPENING_STOCK',
+});
+
+export const NOTIFICATION_TYPES = Object.freeze({
+  EXPIRY_WARNING: 'EXPIRY_WARNING',
+  EXPIRED_BATCH: 'EXPIRED_BATCH',
+  LOW_STOCK: 'LOW_STOCK',
+  OUT_OF_STOCK: 'OUT_OF_STOCK',
+  PURCHASE_REMINDER: 'PURCHASE_REMINDER',
+});
+
+export const IMPORT_JOB_TYPES = Object.freeze({
+  EXCEL: 'EXCEL',
+  CSV: 'CSV',
+  PDF: 'PDF',
+});
+
+export const IMPORT_STATUS = Object.freeze({
+  UPLOADED: 'UPLOADED',
+  PARSED: 'PARSED',
+  VALIDATED: 'VALIDATED',
+  COMPLETED: 'COMPLETED',
+  FAILED: 'FAILED',
+});
+
+export const DEFAULT_EXPIRY_THRESHOLDS = [180, 90, 60, 30, 15, 7];
+
+export const DOSAGE_FORMS = [
+  'Tablet',
+  'Capsule',
+  'Syrup',
+  'Suspension',
+  'Injection',
+  'Ointment',
+  'Cream',
+  'Gel',
+  'Drops',
+  'Inhaler',
+  'Powder',
+  'Spray',
+  'Patch',
+  'Suppository',
+  'Solution',
+  'Other',
+];
