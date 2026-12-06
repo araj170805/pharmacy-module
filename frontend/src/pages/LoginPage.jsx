@@ -46,7 +46,7 @@ export function LoginPage() {
 
   useEffect(() => {
     apiClient
-      .get('/auth/setup-status')
+      .get('/auth/setup-status', { timeout: 5000 })
       .then((res) => setNeedsSetup(Boolean(res.data?.data?.needsInitialSetup)))
       .catch(() => setNeedsSetup(false))
       .finally(() => setCheckingSetup(false));
@@ -60,7 +60,12 @@ export function LoginPage() {
 
   const onLogin = async (values) => {
     try {
-      await login(values);
+      const payload = {
+        email: values.email.trim(),
+        password: values.password,
+        ...(values.clinicCode?.trim() ? { clinicCode: values.clinicCode.trim() } : {}),
+      };
+      await login(payload);
       toast.success('Signed in successfully');
       navigate('/dashboard');
     } catch (err) {

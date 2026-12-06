@@ -15,7 +15,18 @@ export async function connectDB(uri) {
   mongoose.set('strictQuery', true);
   const conn = await mongoose.connect(uri, {
     autoIndex: true,
-    serverSelectionTimeoutMS: 10000,
+    serverSelectionTimeoutMS: 30000,
+    connectTimeoutMS: 20000,
+    socketTimeoutMS: 30000,
+    heartbeatFrequencyMS: 10000,
+    family: 4,
+  });
+
+  mongoose.connection.on('disconnected', () => {
+    logger.warn('MongoDB connection lost. Attempting automatic reconnection...');
+  });
+  mongoose.connection.on('reconnected', () => {
+    logger.info('MongoDB connection restored');
   });
 
   try {

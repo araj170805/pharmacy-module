@@ -28,6 +28,16 @@ export function errorHandler(err, req, res, _next) {
     statusCode = 400;
     code = 'INVALID_IDENTIFIER';
     message = `Invalid identifier for ${err.path || 'field'}`;
+  } else if (
+    err.name === 'MongoServerSelectionError' ||
+    err.name === 'MongoNetworkError' ||
+    err.name === 'MongoNetworkTimeoutError' ||
+    err.code === 'ETIMEDOUT'
+  ) {
+    statusCode = 503;
+    code = 'DATABASE_UNAVAILABLE';
+    message =
+      'Database connection unavailable. Please check MongoDB Atlas connectivity and Network Access IP whitelist.';
   } else if (err.code === 11000) {
     statusCode = 409;
     code = 'DUPLICATE_RECORD';

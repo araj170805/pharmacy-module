@@ -18,9 +18,12 @@ export function AuthProvider({ children }) {
     try {
       const res = await apiClient.get('/auth/me');
       setUser(res.data.data);
-    } catch {
-      setAccessToken('');
-      localStorage.removeItem('pharmacy_refresh_token');
+    } catch (err) {
+      const status = err?.response?.status;
+      if (status === 401 || status === 403) {
+        setAccessToken('');
+        localStorage.removeItem('pharmacy_refresh_token');
+      }
       setUser(null);
     } finally {
       setLoading(false);
