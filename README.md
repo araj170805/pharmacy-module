@@ -36,7 +36,11 @@ Production-ready Pharmacy Management Module featuring batch-level inventory, FEF
    On first visit to `http://localhost:5173`, the Login page detects an empty database and guides you through creating your clinic and initial `SUPER_ADMIN` account.
    The frontend uses Vite's `/api` proxy in development. The backend allows both `localhost` and `127.0.0.1` on port `5173` in non-production environments; production CORS remains restricted to the exact origins configured in `FRONTEND_URL`.
 
-4. **Run Automated Tests**
+4. **Deploy the Frontend**
+   Set `VITE_API_BASE_URL=https://pharmacy-module-qwk1.onrender.com/api` in the frontend hosting provider's build environment. Production builds use this URL by default if the variable is omitted; local development continues using the Vite `/api` proxy.
+   The deployed frontend origin is `https://pharmacy-module-eight.vercel.app` (do not include `/login`). Set the backend Render service's `FRONTEND_URL` environment variable to that exact origin, then redeploy the backend so credentialed API requests pass CORS.
+
+5. **Run Automated Tests**
    ```bash
    npm run test:backend
    ```

@@ -10,7 +10,8 @@ function normalizeApiBaseUrl(rawUrl) {
 
 const configuredApiUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
 const API_BASE_URL = normalizeApiBaseUrl(
-  configuredApiUrl || (import.meta.env.DEV ? '/api' : window.location.origin)
+  configuredApiUrl ||
+    (import.meta.env.DEV ? '/api' : 'https://pharmacy-module-qwk1.onrender.com/api')
 );
 
 let accessTokenMemory = localStorage.getItem('pharmacy_access_token') || '';

@@ -16,7 +16,8 @@ export async function setupTestEnv() {
   process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-key-min-32-chars!';
   process.env.ACCESS_TOKEN_EXPIRY = '15m';
   process.env.REFRESH_TOKEN_EXPIRY = '7d';
-  process.env.FRONTEND_URL = 'http://localhost:5173';
+  process.env.FRONTEND_URL =
+    'http://localhost:5173,http://127.0.0.1:5173,https://pharmacy-module-eight.vercel.app';
   process.env.UPLOAD_DIR = 'uploads/test';
   process.env.MAX_FILE_SIZE = '10485760';
   process.env.CLINIC_ID = 'test-clinic';

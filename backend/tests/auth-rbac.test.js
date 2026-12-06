@@ -52,7 +52,11 @@ describe('Authentication, RBAC & Cross-Clinic Isolation', () => {
   });
 
   it('allows both local Vite origins but rejects unconfigured origins', async () => {
-    for (const origin of ['http://localhost:5173', 'http://127.0.0.1:5173']) {
+    for (const origin of [
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+      'https://pharmacy-module-eight.vercel.app',
+    ]) {
       const preflight = await request(app)
         .options('/api/auth/login')
         .set('Origin', origin)
