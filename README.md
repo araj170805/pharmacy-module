@@ -15,6 +15,7 @@ Production-ready Pharmacy Management Module featuring batch-level inventory, FEF
    - `MONGODB_URI` (e.g., `mongodb://localhost:27017/pharmacy_db?replicaSet=rs0`)
    - `JWT_ACCESS_SECRET` & `JWT_REFRESH_SECRET` (minimum 16 characters)
    - `CLINIC_ID` (e.g., `default-clinic`)
+   - `FRONTEND_URL` (comma-separated, exact browser origins; include the deployed frontend origin in production)
 
    To run MongoDB as a single-node replica set with Docker:
    ```bash
@@ -33,6 +34,7 @@ Production-ready Pharmacy Management Module featuring batch-level inventory, FEF
    npm run dev:frontend
    ```
    On first visit to `http://localhost:5173`, the Login page detects an empty database and guides you through creating your clinic and initial `SUPER_ADMIN` account.
+   The frontend uses Vite's `/api` proxy in development. The backend allows both `localhost` and `127.0.0.1` on port `5173` in non-production environments; production CORS remains restricted to the exact origins configured in `FRONTEND_URL`.
 
 4. **Run Automated Tests**
    ```bash

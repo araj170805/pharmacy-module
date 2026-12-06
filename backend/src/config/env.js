@@ -26,7 +26,28 @@ const envSchema = z.object({
   ),
   ACCESS_TOKEN_EXPIRY: z.string().min(1).default('15m'),
   REFRESH_TOKEN_EXPIRY: z.string().min(1).default('7d'),
-  FRONTEND_URL: z.string().url().default('http://localhost:5173'),
+  FRONTEND_URL: z
+    .string()
+    .default('http://localhost:5173')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim().replace(/\/+$/, ''))
+        .filter(Boolean)
+    )
+    .refine(
+      (origins) =>
+        origins.length > 0 &&
+        origins.every((origin) => {
+          try {
+            const parsed = new URL(origin);
+            return ['http:', 'https:'].includes(parsed.protocol) && parsed.origin === origin;
+          } catch {
+            return false;
+          }
+        }),
+      'FRONTEND_URL must contain comma-separated HTTP(S) origins without paths'
+    ),
   UPLOAD_DIR: z.string().min(1).default('uploads'),
   MAX_FILE_SIZE: z.coerce.number().int().positive().default(10485760),
   CLINIC_ID: nonPlaceholder('CLINIC_ID'),

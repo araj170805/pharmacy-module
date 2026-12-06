@@ -1,21 +1,21 @@
 export function PageHeader({ title, subtitle, actions }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
+    <div className="page-header mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900 tracking-tight">{title}</h1>
-        {subtitle && <p className="text-sm text-slate-500 mt-0.5">{subtitle}</p>}
+        <h1 className="text-[22px] font-semibold tracking-tight text-slate-900">{title}</h1>
+        {subtitle && <p className="mt-1 text-[13px] leading-5 text-slate-500">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
 
-export function StatCard({ label, value, hint, tone = 'neutral', icon: Icon }) {
+export function StatCard({ label, value, hint, tone = 'neutral', icon: Icon, featured = false }) {
   const toneClasses = {
     neutral: 'border-slate-200 bg-white',
-    success: 'border-emerald-200 bg-white',
-    warning: 'border-amber-200 bg-white',
-    danger: 'border-rose-200 bg-white',
+    success: 'border-slate-200 bg-white',
+    warning: 'border-slate-200 bg-white',
+    danger: 'border-slate-200 bg-white',
   };
 
   const iconBg = {
@@ -26,16 +26,16 @@ export function StatCard({ label, value, hint, tone = 'neutral', icon: Icon }) {
   };
 
   return (
-    <div className={`rounded-lg border p-4 ${toneClasses[tone] || toneClasses.neutral}`}>
+    <div className={`stat-card rounded-xl border p-4 ${featured ? 'dashboard-featured-stat' : toneClasses[tone] || toneClasses.neutral}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">{label}</p>
-          <p className="text-2xl font-semibold text-slate-900 mt-1.5">{value}</p>
-          {hint && <p className="text-xs text-slate-500 mt-1">{hint}</p>}
+          <p className="text-xs font-medium text-slate-500">{label}</p>
+          <p className={`mt-2 text-[26px] font-semibold leading-8 tracking-tight text-slate-900 tabular-nums ${featured ? 'featured-stat-value' : ''}`}>{value}</p>
+          {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
         </div>
         {Icon && (
-          <div className={`rounded-md p-2 ${iconBg[tone] || iconBg.neutral}`}>
-            <Icon className="h-4 w-4" />
+          <div className={`rounded-lg p-2.5 ${featured ? 'featured-stat-icon' : iconBg[tone] || iconBg.neutral}`}>
+            <Icon className="h-[18px] w-[18px]" />
           </div>
         )}
       </div>
@@ -72,17 +72,17 @@ export function StatusBadge({ status, label }) {
 
 export function Card({ title, subtitle, actions, children, className = '' }) {
   return (
-    <div className={`rounded-lg border border-slate-200 bg-white ${className}`}>
+    <div className={`app-card rounded-xl border border-slate-200 bg-white ${className}`}>
       {(title || actions) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div>
-            {title && <h2 className="text-sm font-semibold text-slate-900">{title}</h2>}
-            {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+            {title && <h2 className="text-[14px] font-semibold text-slate-900">{title}</h2>}
+            {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
           </div>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </div>
       )}
-      <div className="p-4">{children}</div>
+      <div className="p-4 sm:p-5">{children}</div>
     </div>
   );
 }

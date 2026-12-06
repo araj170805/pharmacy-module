@@ -174,8 +174,17 @@ export function BillingPosPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Medicine Search & Barcode */}
         <div className="lg:col-span-5 space-y-4">
-          <Card title="Find Medicines">
+          <Card title="Find Medicines" className="pos-search">
             <div className="space-y-3">
+              <div className="relative">
+                <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  className={`${inputCls} pl-9`}
+                  placeholder="Search medicine, generic, strength..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
               <form onSubmit={handleBarcodeLookup} className="flex gap-2">
                 <div className="relative flex-1">
                   <Barcode className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
@@ -188,16 +197,6 @@ export function BillingPosPage() {
                 </div>
                 <button type="submit" className={btnSecondaryCls}>Scan</button>
               </form>
-
-              <div className="relative">
-                <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5" />
-                <input
-                  className={`${inputCls} pl-9`}
-                  placeholder="Search medicine, generic, strength..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
 
               <div className="divide-y divide-slate-200 border border-slate-200 rounded-md max-h-[460px] overflow-y-auto">
                 {(searchRes?.items || []).map((med) => (
@@ -229,7 +228,7 @@ export function BillingPosPage() {
 
         {/* Right: Cart & FEFO Allocation */}
         <div className="lg:col-span-7 space-y-4">
-          <Card title={`Cart (${cart.length} item${cart.length === 1 ? '' : 's'})`}>
+          <Card title={`Cart (${cart.length} item${cart.length === 1 ? '' : 's'})`} className="pos-cart">
             {cart.length === 0 ? (
               <p className="py-8 text-center text-sm text-slate-500">
                 Select medicines from the left panel or scan a barcode to start billing.
@@ -393,7 +392,7 @@ export function BillingPosPage() {
                       <span>GST / Tax</span>
                       <span>{formatCurrency(preview.taxAmount)}</span>
                     </div>
-                    <div className="flex justify-between text-base font-semibold text-slate-900 pt-1">
+                    <div className="pos-grand-total flex justify-between rounded-lg px-3 py-3 text-base font-semibold text-slate-900">
                       <span>Grand Total</span>
                       <span>{formatCurrency(preview.grandTotal)}</span>
                     </div>
@@ -405,7 +404,7 @@ export function BillingPosPage() {
                     type="button"
                     disabled={!preview || Boolean(previewError) || confirmSaleMutation.isPending}
                     onClick={() => confirmSaleMutation.mutate()}
-                    className={`${btnPrimaryCls} px-5 py-2`}
+                    className={`${btnPrimaryCls} w-full px-5 py-2 sm:w-auto`}
                   >
                     <CheckCircle2 className="h-4 w-4" />
                     {confirmSaleMutation.isPending ? 'Generating Invoice...' : 'Confirm & Generate Invoice'}

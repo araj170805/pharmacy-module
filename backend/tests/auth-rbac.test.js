@@ -6,6 +6,7 @@ import { Clinic } from '../src/models/Clinic.js';
 import { User } from '../src/models/User.js';
 import { ensureClinicDefaults } from '../src/modules/auth/auth.service.js';
 import { ROLES } from '../src/constants/roles.js';
+import { errorHandler } from '../src/middleware/errorHandler.js';
 
 let app;
 
@@ -22,6 +23,98 @@ afterAll(async () => {
 });
 
 describe('Authentication, RBAC & Cross-Clinic Isolation', () => {
+  it('classifies wrapped MongoDB connection timeouts as service unavailable', () => {
+    let response;
+    const res = {
+      status(statusCode) {
+        this.statusCode = statusCode;
+        return this;
+      },
+      json(body) {
+        response = body;
+        return this;
+      },
+    };
+
+    errorHandler(
+      new Error('Database operation failed', {
+        cause: new Error('MongoServerSelectionError: connect ETIMEDOUT'),
+      }),
+      { method: 'POST', originalUrl: '/api/auth/login' },
+      res,
+      () => {}
+    );
+
+    expect(res.statusCode).toBe(503);
+    expect(response.error.code).toBe('DATABASE_UNAVAILABLE');
+    expect(response.error.message).not.toContain('ETIMEDOUT');
+    expect(response.error.stack).toBeUndefined();
+  });
+
+  it('allows both local Vite origins but rejects unconfigured origins', async () => {
+    for (const origin of ['http://localhost:5173', 'http://127.0.0.1:5173']) {
+      const preflight = await request(app)
+        .options('/api/auth/login')
+        .set('Origin', origin)
+        .set('Access-Control-Request-Method', 'POST')
+        .set('Access-Control-Request-Headers', 'content-type');
+
+      expect(preflight.status).toBe(204);
+      expect(preflight.headers['access-control-allow-origin']).toBe(origin);
+      expect(preflight.headers['access-control-allow-credentials']).toBe('true');
+    }
+
+    const untrustedPreflight = await request(app)
+      .options('/api/auth/login')
+      .set('Origin', 'https://untrusted.example')
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'content-type');
+
+    expect(untrustedPreflight.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('supports repeated login, authenticated use, logout and revoked refresh tokens', async () => {
+    const clinic = await Clinic.create({ code: 'cycle-clinic', name: 'Cycle Clinic' });
+    await ensureClinicDefaults(clinic._id, 'Cycle Pharmacy');
+    const passwordHash = await User.hashPassword('Password123');
+    await User.create({
+      clinicId: clinic._id,
+      name: 'Cycle Admin',
+      email: 'cycle-admin@pharmacy.test',
+      passwordHash,
+      role: ROLES.SUPER_ADMIN,
+    });
+
+    for (let cycle = 0; cycle < 3; cycle += 1) {
+      const login = await request(app).post('/api/auth/login').send({
+        email: 'cycle-admin@pharmacy.test',
+        password: 'Password123',
+        clinicCode: 'cycle-clinic',
+      });
+
+      expect(login.status).toBe(200);
+      const { accessToken, refreshToken } = login.body.data;
+      expect(accessToken).toBeTruthy();
+      expect(refreshToken).toBeTruthy();
+
+      const authenticated = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${accessToken}`);
+      expect(authenticated.status).toBe(200);
+
+      const logout = await request(app)
+        .post('/api/auth/logout')
+        .set('Authorization', `Bearer ${accessToken}`)
+        .send({ refreshToken });
+      expect(logout.status).toBe(200);
+
+      const revokedRefresh = await request(app)
+        .post('/api/auth/refresh')
+        .send({ refreshToken });
+      expect(revokedRefresh.status).toBe(401);
+    }
+  });
+
   it('completes initial admin setup, logs in, refreshes token, and rejects invalid credentials', async () => {
     const statusRes = await request(app).get('/api/auth/setup-status');
     expect(statusRes.status).toBe(200);
@@ -70,6 +163,16 @@ describe('Authentication, RBAC & Cross-Clinic Isolation', () => {
     // Old rotated refresh token should now be rejected
     const replayRefresh = await request(app).post('/api/auth/refresh').send({ refreshToken });
     expect(replayRefresh.status).toBe(401);
+
+    const expiredRefreshToken = jwt.sign(
+      { sub: loginRes.body.data.user._id },
+      process.env.JWT_REFRESH_SECRET,
+      { expiresIn: -10 }
+    );
+    const expiredRefresh = await request(app)
+      .post('/api/auth/refresh')
+      .send({ refreshToken: expiredRefreshToken });
+    expect(expiredRefresh.status).toBe(401);
 
     // Expired access token rejected
     const expiredToken = jwt.sign(

@@ -1,9 +1,17 @@
 import axios from 'axios';
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_URL ||
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:5000/api';
+function normalizeApiBaseUrl(rawUrl) {
+  const cleaned = String(rawUrl || 'http://localhost:5000/api')
+    .trim()
+    .replace(/\/+$/, '');
+  const withoutApiSuffix = cleaned.replace(/(?:\/api)+$/i, '');
+  return `${withoutApiSuffix}/api`;
+}
+
+const configuredApiUrl = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
+const API_BASE_URL = normalizeApiBaseUrl(
+  configuredApiUrl || (import.meta.env.DEV ? '/api' : window.location.origin)
+);
 
 let accessTokenMemory = localStorage.getItem('pharmacy_access_token') || '';
 
@@ -23,7 +31,7 @@ export function getAccessToken() {
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -31,21 +39,22 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   const token = getAccessToken();
-  if (token) {
+  if (token && !config.url?.includes('/auth/login')) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });
 
-let isRefreshing = false;
-let pendingQueue = [];
+let refreshPromise = null;
 
-function processQueue(error, newToken = null) {
-  pendingQueue.forEach((p) => {
-    if (error) p.reject(error);
-    else p.resolve(newToken);
-  });
-  pendingQueue = [];
+function isAuthenticationRequest(url = '') {
+  return /\/auth\/(login|refresh)(?:[/?#]|$)/.test(url);
+}
+
+function clearSession() {
+  setAccessToken('');
+  localStorage.removeItem('pharmacy_refresh_token');
+  window.dispatchEvent(new Event('pharmacy:unauthorized'));
 }
 
 apiClient.interceptors.response.use(
@@ -55,45 +64,46 @@ apiClient.interceptors.response.use(
     if (
       error.response?.status === 401 &&
       !originalRequest?._retry &&
-      !originalRequest?.url?.includes('/auth/login') &&
-      !originalRequest?.url?.includes('/auth/refresh')
+      !isAuthenticationRequest(originalRequest?.url)
     ) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          pendingQueue.push({ resolve, reject });
-        }).then((token) => {
-          originalRequest.headers.Authorization = `Bearer ${token}`;
-          return apiClient(originalRequest);
-        });
-      }
-
       originalRequest._retry = true;
-      isRefreshing = true;
-
-      try {
+      if (!refreshPromise) {
         const storedRefresh = localStorage.getItem('pharmacy_refresh_token') || '';
-        const res = await axios.post(
-          `${API_BASE_URL}/auth/refresh`,
-          storedRefresh ? { refreshToken: storedRefresh } : {},
-          { withCredentials: true }
-        );
-        const { accessToken, refreshToken } = res.data.data;
-        setAccessToken(accessToken);
-        if (refreshToken) {
-          localStorage.setItem('pharmacy_refresh_token', refreshToken);
+        if (!storedRefresh) {
+          clearSession();
+          return Promise.reject(error);
         }
-        processQueue(null, accessToken);
-        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
-        return apiClient(originalRequest);
-      } catch (refreshErr) {
-        processQueue(refreshErr, null);
-        setAccessToken('');
-        localStorage.removeItem('pharmacy_refresh_token');
-        window.dispatchEvent(new Event('pharmacy:unauthorized'));
-        return Promise.reject(refreshErr);
-      } finally {
-        isRefreshing = false;
+
+        refreshPromise = axios
+          .post(
+            `${API_BASE_URL}/auth/refresh`,
+            { refreshToken: storedRefresh },
+            { withCredentials: true, timeout: apiClient.defaults.timeout }
+          )
+          .then((res) => {
+            const { accessToken, refreshToken } = res.data.data || {};
+            if (!accessToken || !refreshToken) {
+              throw new Error('The server returned an invalid refresh response');
+            }
+            setAccessToken(accessToken);
+            localStorage.setItem('pharmacy_refresh_token', refreshToken);
+            return accessToken;
+          })
+          .catch((refreshError) => {
+            const status = refreshError.response?.status;
+            if (status === 401 || status === 403) {
+              clearSession();
+            }
+            throw refreshError;
+          })
+          .finally(() => {
+            refreshPromise = null;
+          });
       }
+
+      const token = await refreshPromise;
+      originalRequest.headers.Authorization = `Bearer ${token}`;
+      return apiClient(originalRequest);
     }
     return Promise.reject(error);
   }
@@ -104,12 +114,25 @@ export function getApiErrorMessage(err, fallback = 'Something went wrong') {
   if (Array.isArray(details) && details.length > 0) {
     return details.map((d) => d.message).filter(Boolean).join('; ');
   }
-  return (
-    err?.response?.data?.error?.message ||
+  const status = err?.response?.status;
+  const code = err?.response?.data?.error?.code;
+  if (code === 'DATABASE_UNAVAILABLE') {
+    return 'The pharmacy database is temporarily unavailable. Please try again shortly.';
+  }
+  if (err?.code === 'ECONNABORTED' || err?.code === 'ETIMEDOUT') {
+    return 'The request timed out. Check your connection and try again.';
+  }
+  if (!err?.response && err?.request) {
+    return 'Cannot reach the pharmacy server. Check the API URL, allowed frontend origin (CORS), and your network connection.';
+  }
+  if (status >= 500) {
+    return 'The pharmacy server encountered an error. Please try again shortly.';
+  }
+
+  return err?.response?.data?.error?.message ||
     err?.response?.data?.message ||
     err?.message ||
-    fallback
-  );
+    fallback;
 }
 
 export function getApiFieldErrors(err) {

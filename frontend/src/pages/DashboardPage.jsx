@@ -3,14 +3,18 @@ import { Link } from 'react-router-dom';
 import {
   Pill,
   Boxes,
-  IndianRupee,
   AlertTriangle,
   CalendarClock,
   XCircle,
   ArrowRight,
+  ShoppingCart,
+  TrendingUp,
+  Activity,
 } from 'lucide-react';
 import { apiClient } from '../api/client';
 import { formatCurrency, formatDateTime } from '../utils/formatters';
+import { useAuth } from '../context/AuthContext';
+import { PERMISSIONS } from '../constants/permissions';
 import {
   Card,
   PageHeader,
@@ -20,17 +24,40 @@ import {
 import { DataTable, LoadingState, ErrorState } from '../components/ui/TableAndModals';
 
 export function DashboardPage() {
+  const { hasPermission } = useAuth();
+  const today = new Date().toISOString().slice(0, 10);
+  const weekStartDate = new Date();
+  weekStartDate.setDate(weekStartDate.getDate() - 6);
+  const weekStart = weekStartDate.toISOString().slice(0, 10);
+
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['inventory-dashboard'],
     queryFn: async () => (await apiClient.get('/inventory/dashboard')).data.data,
   });
 
-  const { data: salesData } = useQuery({
+  const { data: salesData, isError: salesError, isLoading: salesLoading } = useQuery({
     queryKey: ['dashboard-sales-today'],
     queryFn: async () => {
       const today = new Date().toISOString().slice(0, 10);
       return (await apiClient.get(`/reports/sales-summary?startDate=${today}&endDate=${today}`)).data.data;
     },
+    enabled: hasPermission(PERMISSIONS.REPORT_READ),
+  });
+
+  const { data: salesTrend, isError: trendError, isLoading: trendLoading } = useQuery({
+    queryKey: ['dashboard-sales-trend', weekStart, today],
+    queryFn: async () => (
+      await apiClient.get(`/reports/sales?startDate=${weekStart}&endDate=${today}&granularity=daily`)
+    ).data.data,
+    enabled: hasPermission(PERMISSIONS.REPORT_READ),
+  });
+
+  const { data: purchaseSummary, isError: purchaseError, isLoading: purchaseLoading } = useQuery({
+    queryKey: ['dashboard-purchases-today', today],
+    queryFn: async () => (
+      await apiClient.get(`/reports/supplier-purchases?startDate=${today}&endDate=${today}`)
+    ).data.data,
+    enabled: hasPermission(PERMISSIONS.REPORT_READ),
   });
 
   const { data: unreadData } = useQuery({
@@ -52,13 +79,13 @@ export function DashboardPage() {
           <>
             <Link
               to="/medicines/new"
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
               Add Medicine
             </Link>
             <Link
               to="/billing"
-              className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
+              className="rounded-lg bg-lime-300 px-3 py-2 text-sm font-semibold text-[#073D38] hover:bg-lime-400"
             >
               Open Billing POS
             </Link>
@@ -66,30 +93,100 @@ export function DashboardPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard label="Active Medicines" value={s.totalMedicines ?? 0} icon={Pill} />
         <StatCard
-          label="Usable Stock Units"
+          label="Available stock"
           value={(s.totalAvailableUnits ?? 0).toLocaleString()}
-          hint={`Purchase Value: ${formatCurrency(s.totalInventoryPurchaseValue)}`}
+          hint={`Valuation ${formatCurrency(s.totalInventoryPurchaseValue)}`}
           tone="success"
           icon={Boxes}
         />
         <StatCard
-          label="Expiring / Expired Batches"
-          value={`${s.expiringBatchesCount ?? 0} / ${s.expiredBatchesCount ?? 0}`}
-          hint={`Window: <= ${s.expiryWindowDays ?? 90} days`}
+          label="Low stock medicines"
+          value={s.lowStockCount ?? 0}
+          hint={`${s.outOfStockCount ?? 0} out of stock`}
+          tone={s.outOfStockCount > 0 ? 'danger' : s.lowStockCount > 0 ? 'warning' : 'neutral'}
+          icon={s.outOfStockCount > 0 ? XCircle : AlertTriangle}
+          featured
+        />
+        <StatCard
+          label="Expiring batches"
+          value={s.expiringBatchesCount ?? 0}
+          hint={`${s.expiredBatchesCount ?? 0} expired · ${s.expiryWindowDays ?? 90} day window`}
           tone={s.expiredBatchesCount > 0 ? 'danger' : s.expiringBatchesCount > 0 ? 'warning' : 'neutral'}
           icon={CalendarClock}
         />
         <StatCard
-          label="Low / Out of Stock"
-          value={`${s.lowStockCount ?? 0} / ${s.outOfStockCount ?? 0}`}
-          hint={`Today's Sales: ${formatCurrency(salesData?.totals?.totalSales)}`}
-          tone={s.outOfStockCount > 0 ? 'danger' : s.lowStockCount > 0 ? 'warning' : 'neutral'}
-          icon={s.outOfStockCount > 0 ? XCircle : AlertTriangle}
+          label="Today's sales"
+          value={salesData ? formatCurrency(salesData.totals?.totalSales) : '—'}
+          hint={!hasPermission(PERMISSIONS.REPORT_READ)
+            ? 'Sales report access required'
+            : salesData?.summary?.invoiceCount != null
+              ? `${salesData.summary.invoiceCount} invoices`
+              : salesError ? 'Sales data unavailable' : salesLoading ? 'Loading sales...' : 'No sales summary'}
+          icon={TrendingUp}
+        />
+        <StatCard
+          label="Today's purchases"
+          value={purchaseSummary?.rows
+            ? formatCurrency(purchaseSummary.rows.reduce((total, row) => total + Number(row.totalAmount || 0), 0))
+            : '—'}
+          hint={!hasPermission(PERMISSIONS.REPORT_READ)
+            ? 'Purchase report access required'
+            : purchaseSummary?.rows
+              ? `${purchaseSummary.rows.reduce((total, row) => total + Number(row.purchaseCount || 0), 0)} confirmed orders`
+              : purchaseError ? 'Purchase data unavailable' : purchaseLoading ? 'Loading purchases...' : 'No purchase summary'}
+          icon={ShoppingCart}
         />
       </div>
+
+      <Card
+        title="Sales overview"
+        subtitle="Daily sales over the last seven days"
+        actions={<span className="inline-flex items-center gap-1.5 text-xs text-slate-500"><Activity className="h-3.5 w-3.5 text-teal-700" /> Sales revenue</span>}
+      >
+        {salesTrend?.timeline?.length ? (
+          <div role="img" aria-label="Daily sales revenue over the last seven days" className="grid grid-cols-7 items-end gap-2 sm:gap-4">
+            {Array.from({ length: 7 }, (_, index) => {
+              const date = new Date();
+              date.setDate(date.getDate() - (6 - index));
+              const dateKey = date.toISOString().slice(0, 10);
+              const sale = salesTrend.timeline.find((entry) => entry._id === dateKey);
+              const maxSales = Math.max(...salesTrend.timeline.map((entry) => Number(entry.grandTotal || 0)), 1);
+              const amount = Number(sale?.grandTotal || 0);
+              const height = amount ? Math.max((amount / maxSales) * 100, 8) : 3;
+              return (
+                <div key={dateKey} className="flex min-w-0 flex-col items-center gap-2">
+                  <span className="hidden text-[10px] text-slate-500 sm:block">
+                    {amount ? formatCurrency(amount) : '—'}
+                  </span>
+                  <div className="flex h-28 w-full items-end rounded-md bg-slate-50 p-1">
+                    <div
+                      className={`w-full rounded-sm ${amount ? 'bg-lime-400' : 'bg-slate-200'}`}
+                      style={{ height: `${height}%` }}
+                      title={`${dateKey}: ${formatCurrency(amount)}`}
+                    />
+                  </div>
+                  <span className="text-[10px] font-medium text-slate-500 sm:text-xs">
+                    {date.toLocaleDateString('en-IN', { weekday: 'short' })}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex h-36 items-center justify-center text-sm text-slate-500">
+            {!hasPermission(PERMISSIONS.REPORT_READ)
+              ? 'Sales overview requires report access.'
+              : trendError
+                ? 'Sales overview is unavailable.'
+                : trendLoading
+                  ? 'Loading sales overview...'
+                  : 'No sales recorded in this period.'}
+          </div>
+        )}
+      </Card>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card

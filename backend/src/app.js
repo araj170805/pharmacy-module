@@ -14,11 +14,20 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 export function createApp() {
   const env = getEnv();
   const app = express();
+  const allowedOrigins = new Set(env.FRONTEND_URL);
+  if (env.NODE_ENV !== 'production') {
+    const localFrontendOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173'];
+    if (localFrontendOrigins.some((origin) => allowedOrigins.has(origin))) {
+      localFrontendOrigins.forEach((origin) => allowedOrigins.add(origin));
+    }
+  }
 
   app.use(helmet());
   app.use(
     cors({
-      origin: env.FRONTEND_URL,
+      origin: (origin, callback) => {
+        callback(null, !origin || allowedOrigins.has(origin));
+      },
       credentials: true,
     })
   );

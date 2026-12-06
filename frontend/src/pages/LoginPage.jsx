@@ -96,17 +96,39 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex items-center gap-2.5 mb-5">
-          <div className="rounded-md bg-slate-900 p-2 text-white">
+    <div className="auth-shell grid min-h-screen bg-slate-50 lg:grid-cols-[minmax(300px,0.9fr)_1.1fr]">
+      <aside className="auth-aside hidden flex-col justify-between p-10 lg:flex xl:p-14">
+        <div>
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white">
+              <Shield className="h-5 w-5" />
+            </span>
+            <span className="text-sm font-semibold tracking-tight text-slate-900">MedCore Pharmacy</span>
+          </div>
+          <div className="mt-24 max-w-md">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-teal-700">Pharmacy operations</p>
+            <h2 className="text-3xl font-semibold leading-tight tracking-tight text-slate-900 xl:text-4xl">
+              A clearer view of your pharmacy, every day.
+            </h2>
+            <p className="mt-4 max-w-sm text-sm leading-6 text-slate-600">
+              Manage medicines, inventory, procurement and billing in one secure workspace.
+            </p>
+          </div>
+        </div>
+        <p className="text-xs text-slate-500">Secure access for your pharmacy team</p>
+      </aside>
+
+      <main className="auth-main flex min-h-screen items-center justify-center p-4 sm:p-8">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="mb-6 flex items-start gap-3">
+          <div className="rounded-xl bg-teal-50 p-2.5 text-teal-700">
             {needsSetup ? <Shield className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
           </div>
-          <div>
-            <h1 className="text-lg font-semibold text-slate-900">
+          <div className="pt-0.5">
+            <h1 className="text-xl font-semibold tracking-tight text-slate-900">
               {needsSetup ? 'Initial Pharmacy Setup' : 'Pharmacy Management Login'}
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="mt-1 text-[13px] leading-5 text-slate-500">
               {needsSetup
                 ? 'Create your clinic and primary SUPER_ADMIN account'
                 : 'Sign in with your authorized pharmacy credentials'}
@@ -216,6 +238,7 @@ export function LoginPage() {
           </div>
         </form>
       </Modal>
+      </main>
     </div>
   );
 }

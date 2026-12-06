@@ -2,6 +2,21 @@ import multer from 'multer';
 import logger from '../config/logger.js';
 import { AppError } from '../utils/errors.js';
 
+function isDatabaseConnectivityError(err) {
+  const causes = [err, err?.cause, err?.reason].filter(Boolean);
+  return causes.some((cause) => {
+    const name = cause.name || '';
+    const message = cause.message || '';
+    return (
+      ['MongoServerSelectionError', 'MongoNetworkError', 'MongoNetworkTimeoutError'].includes(name) ||
+      ['ETIMEDOUT', 'ECONNREFUSED', 'ECONNRESET'].includes(cause.code) ||
+      /Mongo(?:ServerSelection|Network|NetworkTimeout)Error|connect\s+ETIMEDOUT|server selection timed out/i.test(
+        message
+      )
+    );
+  });
+}
+
 export function notFoundHandler(req, res, next) {
   next(new AppError(`Route not found: ${req.method} ${req.originalUrl}`, 404, 'ROUTE_NOT_FOUND'));
 }
@@ -28,16 +43,10 @@ export function errorHandler(err, req, res, _next) {
     statusCode = 400;
     code = 'INVALID_IDENTIFIER';
     message = `Invalid identifier for ${err.path || 'field'}`;
-  } else if (
-    err.name === 'MongoServerSelectionError' ||
-    err.name === 'MongoNetworkError' ||
-    err.name === 'MongoNetworkTimeoutError' ||
-    err.code === 'ETIMEDOUT'
-  ) {
+  } else if (isDatabaseConnectivityError(err)) {
     statusCode = 503;
     code = 'DATABASE_UNAVAILABLE';
-    message =
-      'Database connection unavailable. Please check MongoDB Atlas connectivity and Network Access IP whitelist.';
+    message = 'Database connection unavailable. Please try again shortly.';
   } else if (err.code === 11000) {
     statusCode = 409;
     code = 'DUPLICATE_RECORD';

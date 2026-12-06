@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   LayoutDashboard,
@@ -26,6 +26,10 @@ import {
   Menu,
   X,
   KeyRound,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  ChevronDown,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiClient } from '../api/client';
@@ -95,8 +99,11 @@ const NAV_GROUPS = [
 export function AppLayout() {
   const { user, logout, hasPermission } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [pwModalOpen, setPwModalOpen] = useState(false);
   const [pwForm, setPwForm] = useState({ currentPassword: '', newPassword: '' });
   const [pwSaving, setPwSaving] = useState(false);
@@ -112,6 +119,48 @@ export function AppLayout() {
   });
 
   const unreadCount = notifData?.unreadCount || 0;
+  const routeTitleOverrides = {
+    '/medicines/new': ['Add medicine', 'Create a catalog record'],
+    '/purchases/new': ['Create purchase', 'Receive stock from a supplier'],
+  };
+  const pageTitles = {
+    '/dashboard': ['Dashboard', 'Your pharmacy at a glance'],
+    '/inventory': ['Inventory overview', 'Stock levels and batch valuation'],
+    '/medicines': ['Medicine catalog', 'Manage your medicine catalog'],
+    '/stock': ['Stock management', 'Review and adjust on-hand inventory'],
+    '/stock/transactions': ['Stock ledger', 'Audited stock movements'],
+    '/imports/spreadsheet': ['Spreadsheet import', 'Import medicine and inventory data'],
+    '/imports/pdf': ['PDF extraction', 'Extract purchase data from supplier invoices'],
+    '/suppliers': ['Suppliers', 'Manage supplier relationships'],
+    '/purchases': ['Purchases', 'Review procurement activity'],
+    '/billing': ['Point of sale', 'Create a new customer invoice'],
+    '/sales': ['Sales history', 'Review completed invoices'],
+    '/returns': ['Sales returns', 'Manage returned items'],
+    '/expiry': ['Expiry management', 'Review batches approaching expiry'],
+    '/low-stock': ['Low stock', 'Replenishment alerts'],
+    '/notifications': ['Notifications', 'Operational alerts and updates'],
+    '/reports/inventory': ['Inventory reports', 'Stock valuation and movement'],
+    '/reports/sales': ['Sales reports', 'Sales, margin and financial performance'],
+    '/users': ['Users', 'Manage pharmacy team access'],
+    '/roles': ['Roles & permissions', 'Configure access control'],
+    '/settings': ['Pharmacy settings', 'Manage pharmacy preferences'],
+    '/audit-logs': ['Audit logs', 'Review recent system activity'],
+  };
+  const activeTitle =
+    routeTitleOverrides[location.pathname] ||
+    (location.pathname.startsWith('/medicines/') && location.pathname.endsWith('/edit')
+      ? ['Edit medicine', 'Update a catalog record']
+      : location.pathname.startsWith('/medicines/')
+        ? ['Medicine details', 'Catalog record']
+        : location.pathname.startsWith('/batches/')
+          ? ['Batch details', 'Inventory record']
+          : location.pathname.startsWith('/suppliers/')
+            ? ['Supplier details', 'Supplier record']
+            : location.pathname.startsWith('/purchases/')
+              ? ['Purchase order', 'Procurement record']
+              : location.pathname.startsWith('/billing/invoices/')
+                ? ['Invoice details', 'Sales record']
+                : ['Pharmacy workspace', user?.clinic?.name || '']);
 
   const handleLogout = async () => {
     await logout();
@@ -135,26 +184,38 @@ export function AppLayout() {
   };
 
   const navContent = (
-    <div className="flex h-full flex-col bg-white border-r border-slate-200 w-64">
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5">
-        <div>
-          <span className="text-sm font-semibold text-slate-900 tracking-tight">
-            MedCore Pharmacy
-          </span>
-          <p className="text-[11px] text-slate-500 truncate max-w-[180px]">
-            {user?.clinic?.name || 'Pharmacy Module'}
-          </p>
-        </div>
+    <div className={`app-sidebar flex h-full flex-col border-r border-[#0D4A43] bg-[#073D38] transition-[width] duration-200 ${sidebarCollapsed ? 'w-[76px]' : 'w-64'}`}>
+      <div className={`flex h-[72px] items-center border-b border-white/10 ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
         <button
           type="button"
-          className="lg:hidden text-slate-500"
+          onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="flex min-w-0 items-center gap-3 text-left"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-lime-300 text-[#073D38] shadow-sm">
+            <Pill className="h-[18px] w-[18px]" />
+          </span>
+          {!sidebarCollapsed && (
+            <span className="min-w-0">
+              <span className="block text-[13px] font-semibold tracking-tight text-white">MedCore Pharmacy</span>
+              <span className="block max-w-[150px] truncate text-[11px] text-[#AFC9C0]">
+                {user?.clinic?.name || 'Pharmacy workspace'}
+              </span>
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          className="rounded-md p-1 text-[#D7E5DF] hover:bg-white/10 lg:hidden"
           onClick={() => setSidebarOpen(false)}
+          aria-label="Close navigation"
         >
           <X className="h-5 w-5" />
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+      <nav aria-label="Primary navigation" className={`flex-1 overflow-y-auto py-4 ${sidebarCollapsed ? 'px-2' : 'px-3'}`}>
         {NAV_GROUPS.map((group) => {
           const visibleItems = group.items.filter(
             (item) => !item.perm || hasPermission(item.perm)
@@ -162,11 +223,15 @@ export function AppLayout() {
           if (!visibleItems.length) return null;
 
           return (
-            <div key={group.title}>
-              <p className="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                {group.title}
-              </p>
-              <div className="space-y-0.5">
+            <div key={group.title} className="mb-5">
+              {!sidebarCollapsed ? (
+                <p className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#AFC9C0]">
+                  {group.title}
+                </p>
+              ) : (
+                <div className="mx-auto mb-2 h-px w-8 bg-white/15" />
+              )}
+              <div className="space-y-1">
                 {visibleItems.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -176,21 +241,25 @@ export function AppLayout() {
                       end={item.to === '/stock' || item.to === '/medicines'}
                       onClick={() => setSidebarOpen(false)}
                       className={({ isActive }) =>
-                        `flex items-center justify-between rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${
+                        `group relative flex min-h-9 items-center rounded-lg text-[13px] font-medium transition-colors ${
                           isActive
-                            ? 'bg-slate-900 text-white'
-                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                        }`
+                            ? 'bg-lime-300 text-[#073D38] shadow-sm'
+                            : 'text-[#D7E5DF] hover:bg-white/10 hover:text-white'
+                        } ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-2.5'}`
                       }
+                      title={sidebarCollapsed ? item.label : undefined}
                     >
-                      <span className="flex items-center gap-2.5">
-                        <Icon className="h-4 w-4 shrink-0" />
-                        <span>{item.label}</span>
+                      <span className={`flex min-w-0 items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2.5'}`}>
+                        <Icon className="h-[17px] w-[17px] shrink-0 text-current opacity-75" />
+                        {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                       </span>
-                      {item.to === '/notifications' && unreadCount > 0 && (
-                        <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      {!sidebarCollapsed && item.to === '/notifications' && unreadCount > 0 && (
+                        <span className="rounded-full bg-lime-300 px-1.5 py-0.5 text-[10px] font-semibold text-[#073D38]">
                           {unreadCount}
                         </span>
+                      )}
+                      {sidebarCollapsed && item.to === '/notifications' && unreadCount > 0 && (
+                        <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-lime-300" />
                       )}
                     </NavLink>
                   );
@@ -201,25 +270,32 @@ export function AppLayout() {
         })}
       </nav>
 
-      <div className="border-t border-slate-200 p-3 space-y-2">
-        <div className="px-2">
-          <p className="text-xs font-medium text-slate-900 truncate">{user?.name}</p>
-          <p className="text-[11px] text-slate-500 truncate">{user?.role}</p>
+      <div className={`border-t border-white/10 p-3 ${sidebarCollapsed ? 'space-y-2' : 'space-y-3'}`}>
+        <div className={`flex items-center ${sidebarCollapsed ? 'justify-center' : 'gap-2.5 px-1'}`} title={sidebarCollapsed ? user?.name : undefined}>
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-semibold text-white">
+            {(user?.name || 'U').trim().slice(0, 1).toUpperCase()}
+          </span>
+          {!sidebarCollapsed && <div className="min-w-0">
+            <p className="truncate text-xs font-semibold text-white">{user?.name}</p>
+            <p className="truncate text-[11px] text-[#AFC9C0]">{user?.role}</p>
+          </div>}
         </div>
-        <div className="flex gap-1.5">
+        <div className={`flex ${sidebarCollapsed ? 'flex-col items-center' : 'gap-1.5'}`}>
           <button
             type="button"
             onClick={() => setPwModalOpen(true)}
-            className="flex-1 inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            title={sidebarCollapsed ? 'Change password' : undefined}
+            className={`sidebar-footer-button inline-flex items-center justify-center rounded-lg border py-1.5 text-xs font-medium ${sidebarCollapsed ? 'h-9 w-9' : 'flex-1 gap-1'}`}
           >
-            <KeyRound className="h-3.5 w-3.5" /> Password
+            <KeyRound className="h-3.5 w-3.5" /> {!sidebarCollapsed && 'Password'}
           </button>
           <button
             type="button"
             onClick={handleLogout}
-            className="flex-1 inline-flex items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50"
+            title={sidebarCollapsed ? 'Sign out' : undefined}
+            className={`sidebar-footer-button sidebar-logout inline-flex items-center justify-center rounded-lg border py-1.5 text-xs font-medium ${sidebarCollapsed ? 'h-9 w-9' : 'flex-1 gap-1'}`}
           >
-            <LogOut className="h-3.5 w-3.5" /> Logout
+            <LogOut className="h-3.5 w-3.5" /> {!sidebarCollapsed && 'Sign out'}
           </button>
         </div>
       </div>
@@ -244,18 +320,32 @@ export function AppLayout() {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5 lg:px-6">
-          <div className="flex items-center gap-3">
+        <header className="app-header sticky top-0 z-30 flex min-h-[72px] items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5 lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="lg:hidden rounded-md border border-slate-200 p-1.5 text-slate-600"
+              className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
+              aria-label="Open navigation"
             >
               <Menu className="h-4 w-4" />
             </button>
-            <span className="text-xs text-slate-500 hidden sm:inline">
-              Clinic Scope: <strong className="text-slate-700">{user?.clinic?.code}</strong>
-            </span>
+            <div className="min-w-0">
+              <div className="hidden items-center gap-2 text-[11px] text-slate-400 sm:flex">
+                <span>Workspace</span><span>/</span><span className="truncate text-slate-500">{activeTitle[0]}</span>
+              </div>
+              <h1 className="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-lg">{activeTitle[0]}</h1>
+              <p className="hidden text-xs text-slate-500 sm:block">{activeTitle[1]}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+              className="hidden rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 lg:inline-flex"
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+            </button>
           </div>
 
           <div className="flex items-center gap-3">
@@ -263,29 +353,73 @@ export function AppLayout() {
               <button
                 type="button"
                 onClick={() => navigate('/billing')}
-                className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-lime-300 px-3 text-xs font-semibold text-[#073D38] hover:bg-lime-400"
               >
-                New Bill / POS
+                <Plus className="h-4 w-4" /><span className="hidden sm:inline">New bill</span><span className="sm:hidden">Bill</span>
               </button>
             )}
             {hasPermission(PERMISSIONS.NOTIFICATION_READ) && (
               <button
                 type="button"
                 onClick={() => navigate('/notifications')}
-                className="relative rounded-md border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50"
+                className="relative rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50"
+                aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+                title="Notifications"
               >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 h-4 min-w-[16px] rounded-full bg-rose-600 px-1 text-[10px] font-semibold text-white flex items-center justify-center">
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-lime-300 px-1 text-[10px] font-semibold text-[#073D38]">
                     {unreadCount}
                   </span>
                 )}
               </button>
             )}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setProfileOpen((open) => !open)}
+                aria-expanded={profileOpen}
+                aria-haspopup="menu"
+                className="flex items-center gap-2 rounded-lg p-1.5 text-left hover:bg-slate-50"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
+                  {(user?.name || 'U').trim().slice(0, 1).toUpperCase()}
+                </span>
+                <span className="hidden max-w-[140px] sm:block">
+                  <span className="block truncate text-xs font-semibold text-slate-800">{user?.name}</span>
+                  <span className="block truncate text-[10px] text-slate-500">{user?.role}</span>
+                </span>
+                <ChevronDown className="hidden h-3.5 w-3.5 text-slate-400 sm:block" />
+              </button>
+              {profileOpen && (
+                <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-slate-200 bg-white p-2 shadow-lg">
+                  <div className="border-b border-slate-100 px-3 py-2">
+                    <p className="truncate text-sm font-semibold text-slate-900">{user?.name}</p>
+                    <p className="truncate text-xs text-slate-500">{user?.email || user?.role}</p>
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => { setProfileOpen(false); setPwModalOpen(true); }}
+                    className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <KeyRound className="h-4 w-4" /> Change password
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => { setProfileOpen(false); handleLogout(); }}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-600 hover:bg-rose-50"
+                  >
+                    <LogOut className="h-4 w-4" /> Sign out
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-6 max-w-7xl w-full mx-auto">
+        <main className="app-main mx-auto w-full max-w-[1440px] flex-1 p-4 sm:p-6 lg:px-8 lg:py-7">
           <Outlet />
         </main>
       </div>

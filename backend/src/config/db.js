@@ -13,6 +13,16 @@ export async function connectDB(uri) {
     }
   }
   mongoose.set('strictQuery', true);
+  mongoose.connection.on('disconnected', () => {
+    logger.warn('MongoDB connection lost. Mongoose will attempt automatic reconnection.');
+  });
+  mongoose.connection.on('reconnected', () => {
+    logger.info('MongoDB connection restored');
+  });
+  mongoose.connection.on('error', (err) => {
+    logger.error(`MongoDB connection error: ${err.message}`);
+  });
+
   const conn = await mongoose.connect(uri, {
     autoIndex: true,
     serverSelectionTimeoutMS: 30000,
@@ -20,13 +30,6 @@ export async function connectDB(uri) {
     socketTimeoutMS: 30000,
     heartbeatFrequencyMS: 10000,
     family: 4,
-  });
-
-  mongoose.connection.on('disconnected', () => {
-    logger.warn('MongoDB connection lost. Attempting automatic reconnection...');
-  });
-  mongoose.connection.on('reconnected', () => {
-    logger.info('MongoDB connection restored');
   });
 
   try {
