@@ -186,13 +186,7 @@ export function AppLayout() {
   const navContent = (
     <div className={`app-sidebar flex h-full flex-col border-r border-[#0D4A43] bg-[#073D38] transition-[width] duration-200 ${sidebarCollapsed ? 'w-[76px]' : 'w-64'}`}>
       <div className={`flex h-[72px] items-center border-b border-white/10 ${sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
-        <button
-          type="button"
-          onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
-          aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          className="flex min-w-0 items-center gap-3 text-left"
-        >
+        <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-lime-300 text-[#073D38] shadow-sm">
             <Pill className="h-[18px] w-[18px]" />
           </span>
@@ -204,7 +198,18 @@ export function AppLayout() {
               </span>
             </span>
           )}
-        </button>
+        </div>
+        {!sidebarCollapsed && (
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed(true)}
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar"
+            className="hidden rounded-md p-1.5 text-[#D7E5DF] hover:bg-white/10 lg:inline-flex"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+        )}
         <button
           type="button"
           className="rounded-md p-1 text-[#D7E5DF] hover:bg-white/10 lg:hidden"
@@ -324,7 +329,7 @@ export function AppLayout() {
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
-              onClick={() => setSidebarOpen(true)}
+              onClick={() => { setSidebarCollapsed(false); setSidebarOpen(true); }}
               className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
               aria-label="Open navigation"
             >
@@ -337,15 +342,17 @@ export function AppLayout() {
               <h1 className="truncate text-base font-semibold tracking-tight text-slate-900 sm:text-lg">{activeTitle[0]}</h1>
               <p className="hidden text-xs text-slate-500 sm:block">{activeTitle[1]}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
-              className="hidden rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 lg:inline-flex"
-              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            >
-              {sidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-            </button>
+            {sidebarCollapsed && (
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(false)}
+                className="hidden rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-700 lg:inline-flex"
+                aria-label="Expand sidebar"
+                title="Expand sidebar"
+              >
+                <PanelLeftOpen className="h-4 w-4" />
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-3">

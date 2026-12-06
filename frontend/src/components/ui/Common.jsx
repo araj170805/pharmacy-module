@@ -29,9 +29,9 @@ export function StatCard({ label, value, hint, tone = 'neutral', icon: Icon, fea
     <div className={`stat-card rounded-xl border p-4 ${featured ? 'dashboard-featured-stat' : toneClasses[tone] || toneClasses.neutral}`}>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-slate-500">{label}</p>
-          <p className={`mt-2 text-[26px] font-semibold leading-8 tracking-tight text-slate-900 tabular-nums ${featured ? 'featured-stat-value' : ''}`}>{value}</p>
-          {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+          <p className={`text-xs font-medium ${featured ? 'text-white/80' : 'text-slate-500'}`}>{label}</p>
+          <p className={`mt-2 text-[26px] font-semibold leading-8 tracking-tight tabular-nums ${featured ? 'text-white' : 'text-slate-900'}`}>{value}</p>
+          {hint && <p className={`mt-1 text-xs ${featured ? 'text-white/75' : 'text-slate-500'}`}>{hint}</p>}
         </div>
         {Icon && (
           <div className={`rounded-lg p-2.5 ${featured ? 'featured-stat-icon' : iconBg[tone] || iconBg.neutral}`}>
